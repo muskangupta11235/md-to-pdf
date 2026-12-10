@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Markdown to PDF Exporter</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f5f7;
+    }
+    header {
+      background: #1f2937;
+      color: white;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      font-size: 15px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    .container {
+      display: flex;
+      height: calc(100vh - 64px);
+    }
+    .pane { flex: 1; padding: 16px; overflow: auto; }
+    textarea {
+      width: 100%;
+      height: 100%;
+      font-family: Consolas, monospace;
+      font-size: 14px;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      resize: none;
+    }
+    #preview {
+      background: white;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 24px;
+      min-height: 100%;
+      line-height: 1.5;
+    }
+    #status { margin-right: 12px; font-size: 14px; }
+    @media (max-width: 700px) {
+      .container { flex-direction: column; height: auto; }
+      textarea { height: 300px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Markdown → PDF Exporter</h1>
+    <div>
+      <span id="status"></span>
+      <button id="exportBtn">Export PDF</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="pane">
+      <textarea id="editor"></textarea>
+    </div>
+    <div class="pane">
+      <div id="preview"></div>
+    </div>
+  </div>
+
+  <script>
+    const editor = document.getElementById('editor');
+    const preview = document.getElementById('preview');
+    const exportBtn = document.getElementById('exportBtn');
+    const status = document.getElementById('status');
+
+    // Sample content so the editor isn't empty
+    editor.value = `# Your Name
+**Email:** you@example.com | **Phone:** 9999999999
+
+---
+
+## Summary
+A motivated student interested in **web development** and problem solving.
+
+## Education
+- **B.Tech in Computer Science**, Your College (2025 - 2029)
+- Class 12, Your School (2024)
+
+## Skills
+- JavaScript, HTML, CSS
+- Node.js, Express
+- Python, C++
+
+## Projects
+### Markdown to PDF Exporter
+- Built a live editor with preview and server-side PDF export
+- Used **Node.js**, **Express** and **PDFKit**
+`;
+
+    // Update the live preview whenever the user types
+    function updatePreview() {
+      preview.innerHTML = marked.parse(editor.value);
+    }
+    editor.addEventListener('input', updatePreview);
+    updatePreview();
+
+    // Send markdown to backend and download the returned PDF
+    exportBtn.addEventListener('click', async () => {
+      exportBtn.disabled = true;
+      status.textContent = 'Generating PDF...';
+
+      try {
+        const response = await fetch('/api/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ markdown: editor.value })
+        });
+
+        if (!response.ok) {
+          throw new Error('Server returned an error');
+        }
+
+        // Convert the binary response into a downloadable file
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'export.pdf';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        status.textContent = 'Downloaded!';
+      } catch (err) {
+        status.textContent = 'Error: ' + err.message;
+      } finally {
+        exportBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
